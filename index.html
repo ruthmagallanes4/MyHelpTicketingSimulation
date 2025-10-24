@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>MyHelp — Ticketing System</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+/* same CSS as your version — unchanged */
+:root{ --bg:#f5f7fb; --card:#ffffff; --muted:#6b7280; --accent:#0b74ff; --success:#10b981; --warn:#f59e0b; --danger:#ef4444; --hover:#e6f0ff;}
+*{box-sizing:border-box}
+body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;margin:0;background:linear-gradient(180deg,#f7fbff 0%,var(--bg) 100%);color:#0f172a}
+.wrap{max-width:1100px;margin:28px auto;padding:0 16px}
+.card{background:var(--card);padding:24px;border-radius:12px;box-shadow:0 6px 16px rgba(15,23,42,0.08)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+header h1{margin:0}
+.badge{background:rgba(255,255,255,0.85);padding:6px 12px;border-radius:999px;font-size:13px;color:var(--muted);border:1px solid rgba(11,20,40,0.08)}
+.app{display:grid;grid-template-columns:240px 1fr;gap:20px}
+.sidebar .brand{font-weight:700;color:var(--accent);font-size:20px;margin-bottom:16px}
+.nav{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.nav button{background:#f8fafc;border:0;padding:12px;border-radius:10px;text-align:left;cursor:pointer;color:#0f172a;border:1px solid transparent;transition:all 0.2s}
+.nav button.active{background:linear-gradient(90deg,var(--accent),#0b9bff);color:#fff}
+.nav button:hover{background:var(--hover)}
+.stats{display:flex;gap:12px;margin-bottom:16px}
+.stat{flex:1;padding:14px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfdff);border:1px solid #eef6ff;text-align:center}
+.stat .num{font-weight:700;font-size:18px}
+.small{font-size:13px;color:var(--muted)}
+.create-grid{display:grid;grid-template-columns:1fr 220px;gap:16px}
+input,textarea,select,button{font-family:inherit;font-size:14px}
+input,textarea,select{width:100%;padding:12px;border-radius:10px;border:1px solid #e6eef7;margin-bottom:8px}
+textarea{min-height:120px}
+button{cursor:pointer;background:var(--accent);color:#fff;border:none;padding:10px 16px;border-radius:10px;transition:all 0.2s}
+button.ghost{background:#f8fafc;color:#0f172a;border:1px solid #e6eef7}
+button:hover{opacity:0.9}
+.tickets-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.ticket{padding:16px;border-radius:12px;border:1px solid #e8f0ff;background:linear-gradient(180deg,#fff,#fbfdff);cursor:pointer;transition:all 0.2s}
+.ticket:hover{box-shadow:0 4px 12px rgba(15,23,42,0.1);transform:translateY(-2px)}
+.ticket .meta{font-size:13px;color:var(--muted);margin-bottom:10px}
+.title{font-weight:600;margin-bottom:6px}
+.status{display:inline-block;padding:6px 12px;border-radius:999px;font-size:12px;color:#fff}
+.st-Open{background:#6b7280}
+.st-In-Progress{background:var(--accent)}
+.st-On-Hold{background:var(--warn)}
+.st-Resolved{background:var(--success)}
+.modal{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:none;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.modal-card{width:880px;background:#fff;padding:24px;border-radius:12px}
+.comment{padding:12px;border-radius:10px;background:#fbfdff;border-left:4px solid #eef6ff;margin-bottom:10px}
+.timeline{font-size:13px;color:var(--muted);margin-top:10px}
+.toast{position:fixed;right:20px;bottom:20px;background:#111;color:#fff;padding:12px 16px;border-radius:10px;opacity:0;transform:translateY(20px);transition:all 240ms;z-index:999}
+.toast.show{opacity:1;transform:translateY(0)}
+@media(max-width:900px){.app{grid-template-columns:1fr}.tickets-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- LOGIN -->
+  <div id="login" class="card" style="max-width:520px;margin:40px auto;">
+    <h2>MyHelp</h2>
+    <input id="li_user" placeholder="Username (user / tech / dev / admin)" />
+    <input id="li_pass" placeholder="Password" type="password" />
+    <button id="btn_login">Log in</button>
+  </div>
+
+  <!-- APP -->
+  <div id="main" style="display:none">
+    <header>
+      <h1>MyHelp</h1>
+      <div id="who" class="badge"></div>
+      <button id="btn_logout">Log out</button>
+    </header>
+
+    <div class="app">
+      <aside class="sidebar card">
+        <div class="brand">MyHelp</div>
+        <div id="roleBox" class="small"></div>
+        <div class="nav">
+          <button id="nav_my" class="active">My Tickets</button>
+          <button id="nav_create">Create Ticket</button>
+          <button id="nav_all">All Tickets</button>
+        </div>
+      </aside>
+
+      <section>
+        <div class="card">
+          <h3 id="list_title">Tickets</h3>
+          <div id="tickets" class="tickets-grid"></div>
+
+          <div id="panel_create" style="display:none">
+            <input id="t_title" placeholder="Issue title" />
+            <textarea id="t_desc" placeholder="Describe steps..."></textarea>
+            <select id="t_group"><option value="tech">Tech</option><option value="dev">Dev</option></select>
+            <button id="btn_submit">Submit</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase + Script -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js";
+  import { getDatabase, ref, push, onValue, set, update, get, child } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyC_yBQajv3qy6YdjqOgsV9Zb5Gin7yLq30",
+    authDomain: "myhelpticketing.firebaseapp.com",
+    databaseURL: "https://myhelpticketing-default-rtdb.firebaseio.com",
+    projectId: "myhelpticketing",
+    storageBucket: "myhelpticketing.firebasestorage.app",
+    messagingSenderId: "559718835517",
+    appId: "1:559718835517:web:28b85b224a037901989154"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  const ticketsRef = ref(db, "tickets");
+
+  const ACCOUNTS = {
+    user:{password:'user123',role:'employee',display:'Employee'},
+    tech:{password:'tech123',role:'tech',display:'Tech Support'},
+    dev:{password:'dev123',role:'dev',display:'Developer'},
+    admin:{password:'admin123',role:'admin',display:'Administrator'}
+  };
+
+  let current = null;
+
+  const li_user = document.getElementById("li_user");
+  const li_pass = document.getElementById("li_pass");
+  const btnLogin = document.getElementById("btn_login");
+  const btnLogout = document.getElementById("btn_logout");
+  const tTitle = document.getElementById("t_title");
+  const tDesc = document.getElementById("t_desc");
+  const tGroup = document.getElementById("t_group");
+  const btnSubmit = document.getElementById("btn_submit");
+  const ticketsWrap = document.getElementById("tickets");
+  const navMy = document.getElementById("nav_my");
+  const navCreate = document.getElementById("nav_create");
+  const navAll = document.getElementById("nav_all");
+
+  // Login
+  btnLogin.onclick = () => {
+    const u = li_user.value.trim();
+    const p = li_pass.value;
+    if (ACCOUNTS[u] && ACCOUNTS[u].password === p) {
+      current = { username: u, ...ACCOUNTS[u] };
+      document.getElementById("login").style.display = "none";
+      document.getElementById("main").style.display = "block";
+      document.getElementById("who").textContent = current.display;
+      document.getElementById("roleBox").textContent = "Role: " + current.role;
+      loadTickets();
+    } else alert("Invalid credentials");
+  };
+
+  btnLogout.onclick = () => {
+    current = null;
+    document.getElementById("main").style.display = "none";
+    document.getElementById("login").style.display = "block";
+  };
+
+  // Submit Ticket
+  btnSubmit.onclick = () => {
+    const title = tTitle.value.trim();
+    const desc = tDesc.value.trim();
+    const group = tGroup.value;
+    if (!title || !desc) return alert("Fill in all fields");
+
+    push(ticketsRef, {
+      title,
+      description: desc,
+      group,
+      createdBy: current.username,
+      status: "Open",
+      timestamp: new Date().toLocaleString(),
+    });
+
+    tTitle.value = "";
+    tDesc.value = "";
+    alert("Ticket created!");
+  };
+
+  // Load & display tickets
+  function loadTickets() {
+    onValue(ticketsRef, (snapshot) => {
+      ticketsWrap.innerHTML = "";
+      const data = snapshot.val() || {};
+      const list = Object.entries(data);
+
+      list.forEach(([id, t]) => {
+        if (current.role === "employee" && t.createdBy !== current.username) return;
+        if ((current.role === "tech" || current.role === "dev") && t.group !== current.role) return;
+
+        const div = document.createElement("div");
+        div.className = "ticket";
+        div.innerHTML = `
+          <div class='title'>${t.title}</div>
+          <div class='meta'>${t.group.toUpperCase()} • ${t.status} • by ${t.createdBy}</div>
+          <p class='small'>${t.description}</p>
+        `;
+        ticketsWrap.appendChild(div);
+      });
+    });
+  }
+
+  // Navigation
+  function clearActive() {
+    [navMy, navCreate, navAll].forEach(b => b.classList.remove("active"));
+  }
+  navMy.onclick = () => { clearActive(); navMy.classList.add("active"); document.getElementById("panel_create").style.display="none"; loadTickets(); }
+  navCreate.onclick = () => { clearActive(); navCreate.classList.add("active"); document.getElementById("panel_create").style.display="block"; ticketsWrap.innerHTML=""; }
+  navAll.onclick = () => { clearActive(); navAll.classList.add("active"); document.getElementById("panel_create").style.display="none"; loadTickets(); }
+</script>
+</body>
+</html>
